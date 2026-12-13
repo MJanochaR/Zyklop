@@ -1,6 +1,6 @@
 // Offline-Cache für die App-Dateien. Die Zyklusdaten selbst liegen im Gerätespeicher, nicht hier.
-const CACHE = 'zyklus-v1';
-const FILES = ['./', 'index.html', 'nfp.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'zyklus-v3';
+const FILES = ['./', 'index.html', 'nfp.js', 'demo.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

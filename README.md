@@ -5,7 +5,7 @@ Web-App fürs iPhone. Der Code liegt auf GitHub Pages, die Zyklusdaten bleiben a
 ## Einrichten (einmalig, ca. 10 Minuten)
 
 1. Auf github.com ein neues Repository anlegen, z. B. `zyklus`, Sichtbarkeit **Public** (GitHub Pages ist für private Repos nur mit Bezahl-Account möglich). Im Repo liegen nur Programmdateien, keine persönlichen Daten.
-2. „Add file“ → „Upload files“ → alle Dateien dieses Ordners hochladen (`index.html`, `nfp.js`, `sw.js`, `manifest.webmanifest`, die drei `icon-*.png`, diese README) → „Commit changes“.
+2. „Add file“ → „Upload files“ → alle Dateien dieses Ordners hochladen (`index.html`, `nfp.js`, `sw.js`, `manifest.webmanifest`, `demo.js`, die drei `icon-*.png`, diese README) → „Commit changes“.
 3. Settings → Pages → Source: „Deploy from a branch“, Branch `main`, Ordner `/ (root)` → Save.
 4. Nach ein bis zwei Minuten ist die App erreichbar unter `https://<dein-github-name>.github.io/zyklus/`.
 
@@ -30,7 +30,7 @@ Geänderte Dateien im Repo ersetzen. Die App lädt beim nächsten Start mit Inte
 
 ## Ausprobieren
 
-„Mehr“ → „Demo mit Beispieldaten starten“ zeigt 14 Beispielzyklen, ohne die eigenen Daten anzufassen.
+„Mehr“ → „Demo starten“ oder direkt `…/Zyklop/?demo=1` öffnen: ein Beispieljahr mit 13 Zyklen (alle Sonderregeln, unsichere und nicht freigegebene Zyklen). Die eigenen Daten bleiben unberührt, im Demo-Modus wird nichts gespeichert. Am PC ist die Monatsansicht zweispaltig: Kalender links, Tagesbegründung und Zyklusauswertung rechts.
 
 ## Ausgewertete Regeln
 

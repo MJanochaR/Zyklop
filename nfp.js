@@ -67,12 +67,13 @@
       const ehm = V[j];
       const res = {
         ehmIdx: ehm.i, lowIdx: lows.map(v => v.i), line,
-        highIdx: [ehm.i], dropIdx: null, completeIdx: null, rule: null,
+        highIdx: [ehm.i], dropIdx: null, completeIdx: null, rule: null, rise: ehm.t - line,
         ortMismatch: false, failReason: null, needFourth: false
       };
       if (lows.some(v => v.ort !== ehm.ort)) res.ortMismatch = true;
       let drops = 0;
       let failed = false;
+      let completeK = null;
       for (let k = j + 1; k < V.length; k++) {
         const v = V[k];
         if (v.ort !== ehm.ort) res.ortMismatch = true;
@@ -80,13 +81,13 @@
           res.highIdx.push(v.i);
           const n = res.highIdx.length;
           if (res.needFourth) {
-            if (n === 4) { res.completeIdx = v.i; res.rule = 'ausnahme1'; break; }
+            if (n === 4) { res.completeIdx = v.i; completeK = k; res.rule = 'ausnahme1'; break; }
           } else if (n === 3) {
             if (drops === 0) {
-              if (v.t >= line + 20) { res.completeIdx = v.i; res.rule = 'standard'; break; }
+              if (v.t >= line + 20) { res.completeIdx = v.i; completeK = k; res.rule = 'standard'; break; }
               res.needFourth = true; // 1. Ausnahmeregel
             } else {
-              if (v.t >= line + 20) { res.completeIdx = v.i; res.rule = 'ausnahme2'; break; }
+              if (v.t >= line + 20) { res.completeIdx = v.i; completeK = k; res.rule = 'ausnahme2'; break; }
               failed = true; res.failReason = 'Nach einem Wert auf/unter der Hilfslinie liegt der 3. höhere Wert nicht mindestens 0,2 °C über der Linie. Ausnahmeregeln dürfen nicht kombiniert werden.';
               break;
             }
@@ -95,6 +96,30 @@
           if (res.needFourth) { failed = true; res.failReason = 'Der 4. Wert (1. Ausnahmeregel) liegt nicht über der Hilfslinie.'; break; }
           if (drops === 0 && res.highIdx.length < 3) { drops = 1; res.dropIdx = v.i; continue; }
           failed = true; res.failReason = 'Mehr als ein Wert fällt auf oder unter die Hilfslinie.'; break;
+        }
+      }
+      // App-Vorsichtsregel: fehlt zwischen 1. höherer Messung und Abschluss ein Messtag (kein Eintrag),
+      // ist je fehlendem Tag ein zusätzlicher Wert über der Hilfslinie nötig.
+      if (res.completeIdx != null && !res.ortMismatch) {
+        const miss = [];
+        for (let x = res.ehmIdx; x <= res.completeIdx; x++) if (tempH(rows[x].day) == null) miss.push(x);
+        if (miss.length) {
+          res.missHigh = miss;
+          const firstDone = res.completeIdx;
+          let got = 0, extraFail = false;
+          res.completeIdx = null;
+          for (let k2 = completeK + 1; k2 < V.length; k2++) {
+            if (V[k2].ort !== ehm.ort) res.ortMismatch = true;
+            if (V[k2].t > line) { got++; res.highIdx.push(V[k2].i); if (got === miss.length) { res.completeIdx = V[k2].i; break; } }
+            else { extraFail = true; break; }
+          }
+          res.sensiplanIdx = firstDone;
+          if (res.completeIdx == null) {
+            if (extraFail) { res.failReason = `App-Vorsichtsregel: Wegen fehlender Messung (ZT ${miss.map(x => x + 1).join(', ')}) war ein zusätzlicher höherer Wert nötig – dieser lag nicht über der Hilfslinie.`; attempts.push(res); continue; }
+            res.waitExtra = miss.length - got;
+            if (!pending) pending = res;
+            continue;
+          }
         }
       }
       if (res.completeIdx != null) {
@@ -106,9 +131,10 @@
         }
         // Lücken (fehlende Tage) im Auswertungsbereich erkennen
         const from = res.lowIdx[0], to = res.completeIdx;
-        res.gapDays = [];
+        res.gapDays = []; res.exclDays = [];
         for (let x = from; x <= to; x++) {
-          if (tempH(rows[x].day) == null || isExcluded(rows[x].day)) res.gapDays.push(x);
+          if (tempH(rows[x].day) == null) res.gapDays.push(x);
+          else if (isExcluded(rows[x].day)) res.exclDays.push(x);
         }
         res.ehmCd = res.ehmIdx + 1;
         return { done: res, pending: null, attempts };
@@ -130,11 +156,10 @@
         for (let x = d; x >= 0; x--) if (q[x] === maxQ) { peak = x; break; }
       }
       peakAt[d] = peak;
+      // Vorsicht: die letzten 3 Tage vor der Freigabe müssen lückenlos beobachtet sein.
+      // Fehlt nach dem Höhepunkt ein Eintrag, beginnt die 3-Tage-Zählung danach neu.
       let ok = false;
-      if (peak != null && d - peak >= 3) {
-        ok = true;
-        for (let x = peak + 1; x <= d; x++) if (q[x] == null) { ok = false; break; } // Vorsicht: lückenlos beobachtet
-      }
+      if (peak != null && d - peak >= 3) ok = q[d] != null && q[d - 1] != null && q[d - 2] != null;
       okAt[d] = ok;
     }
     return { okAt, peakAt, maxQ };
@@ -177,13 +202,68 @@
     const M = evalMucusProgressive(q);
 
     // Ende der fruchtbaren Zeit: doppelte Kontrolle – was zuletzt kommt
-    let infStart = null;
+    let infRaw = null;
     if (T) {
-      for (let d = T.completeIdx; d < n; d++) if (M.okAt[d]) { infStart = d; break; }
+      for (let d = T.completeIdx; d < n; d++) if (M.okAt[d]) { infRaw = d; break; }
     }
-    const peak = infStart != null ? M.peakAt[infStart] : M.peakAt[n - 1];
-    const peakDone = infStart != null || (peak != null && M.okAt[n - 1]);
-    const mucusDoneIdx = peak != null && peakDone ? peak + 3 : null;
+    const peak = infRaw != null ? M.peakAt[infRaw] : M.peakAt[n - 1];
+    let mucusDoneIdx = null;
+    if (peak != null) for (let d = peak + 3; d < n; d++) if (M.okAt[d] && M.peakAt[d] === peak) { mucusDoneIdx = d; break; }
+    const mucusGap = [];
+    if (peak != null) for (let d = peak + 1; d <= (mucusDoneIdx != null ? mucusDoneIdx : n - 1); d++) if (q[d] == null) mucusGap.push(d);
+
+    // Prüfpunkte: Regeln formal erfüllt, aber Daten mit Auffälligkeiten -> erst nach Prüfung freigeben
+    const concerns = [];
+    const stdMin0 = hmToMin(S.messzeit);
+    if (T) {
+      const lowGaps = (T.gapDays || []).filter(x => x < T.ehmIdx);
+      if (lowGaps.length) concerns.push(`Fehlende Temperaturwerte unter den 6 tiefen Werten (ZT ${lowGaps.map(x => x + 1).join(', ')}) – die Hilfslinie stützt sich auf weiter zurückliegende Tage.`);
+      if (peak != null) {
+        const dist = T.ehmIdx - peak;
+        if (dist < -3 || dist > 4) concerns.push(`Temperaturanstieg (ZT ${T.ehmCd}) und Schleimhöhepunkt (ZT ${peak + 1}) liegen ungewöhnlich weit auseinander.`);
+      }
+      if (stdMin0 != null) {
+        const used = T.lowIdx.concat(T.highIdx).filter(x => x <= T.completeIdx);
+        const off = used.filter(x => { const m = hmToMin(rows[x].day.zeit); return m != null && Math.abs(m - stdMin0) > 60; });
+        if (off.length) concerns.push(`Messzeit weicht bei einem für die Auswertung genutzten Wert um mehr als 1 Stunde ab (ZT ${off.map(x => x + 1).join(', ')}). Entweder ausklammern oder bewusst bestätigen.`);
+      }
+    }
+    const reviewed = !!(days[cyc.start] && days[cyc.start].geprueft);
+    let infStart = infRaw, pruefen = false;
+    if (infRaw != null && concerns.length && !reviewed) { infStart = null; pruefen = true; }
+    const dm = d => { const [y, m, dd] = d.split('-'); return dd + '.' + m + '.'; };
+
+    // Begründung der unfruchtbaren Zeit
+    const infLines = [];
+    let lastBy = null;
+    if (infRaw != null) {
+      let tl = `Temperatur: ${RULE_TEXT[T.rule]} – erfüllt am ZT ${T.completeIdx + 1} (${dm(rows[T.completeIdx].date)}). Hilfslinie ${fmtT(T.line)} °C über den 6 tiefen Werten ZT ${T.lowIdx.map(x => x + 1).join(', ')}.`;
+      if (T.missHigh) tl += ` App-Vorsichtsregel: Wegen fehlender Messung am ZT ${T.missHigh.map(x => x + 1).join(', ')} wurde ein zusätzlicher höherer Wert abgewartet (nach Sensiplan allein wäre ZT ${T.sensiplanIdx + 1} erfüllt gewesen).`;
+      if (T.exclDays && T.exclDays.length) tl += ` Ausgeklammert und übersprungen: ZT ${T.exclDays.map(x => x + 1).join(', ')}.`;
+      infLines.push(tl);
+      let ml = `Schleim: Höhepunkt ZT ${peak + 1} (${Q_LABEL[q[peak]]}), danach 3 Tage mit schlechterer Qualität – erfüllt am ZT ${mucusDoneIdx + 1} (${dm(rows[mucusDoneIdx].date)}).`;
+      if (mucusGap.length) ml += ` App-Vorsichtsregel: ZT ${mucusGap.map(x => x + 1).join(', ')} ohne Schleimeintrag – die 3-Tage-Zählung begann danach neu.`;
+      infLines.push(ml);
+      lastBy = mucusDoneIdx > T.completeIdx ? 'Schleim' : mucusDoneIdx < T.completeIdx ? 'Temperatur' : 'beide';
+      infLines.push(`Doppelte Kontrolle („was zuletzt kommt“): ${lastBy === 'beide' ? 'beide Zeichen am selben Tag erfüllt' : 'zuletzt erfüllt war ' + (lastBy === 'Schleim' ? 'das Schleimzeichen' : 'die Temperatur')} → unfruchtbar ab dem Abend von ZT ${infRaw + 1} (${dm(rows[infRaw].date)}) bis zur nächsten Blutung.`);
+      if (reviewed && concerns.length) infLines.push('Auffälligkeiten wurden als geprüft bestätigt: ' + concerns.join(' '));
+    }
+    // Offener Stand (wenn nicht freigegeben)
+    const lastFail = temp.attempts.filter(a => a.failReason && (a.rise >= 10 || a.ortMismatch || a.missHigh)).slice(-1)[0] || null;
+    const openLines = [];
+    if (T) openLines.push(`Temperatur: erfüllt am ZT ${T.completeIdx + 1} (${RULE_TEXT[T.rule].split(':')[0]}).`);
+    else if (temp.pending) openLines.push(`Temperatur: 1. höhere Messung ZT ${temp.pending.ehmIdx + 1}, Auswertung noch nicht abgeschlossen.`);
+    else if (lastFail) openLines.push(`Temperatur: Anstieg ab ZT ${lastFail.ehmIdx + 1} nicht auswertbar – ${lastFail.failReason}`);
+    else openLines.push(cyc.complete ? 'Temperatur: kein auswertbarer Anstieg.' : 'Temperatur: noch kein Anstieg – Tieflage.');
+    if (mucusDoneIdx != null) openLines.push(`Schleim: Höhepunkt ZT ${peak + 1} + 3 Tage, erfüllt am ZT ${mucusDoneIdx + 1}.`);
+    else if (peak != null) openLines.push(`Schleim: vorläufiger Höhepunkt ZT ${peak + 1}, noch keine 3 lückenlos beobachteten Tage mit schlechterer Qualität danach.`);
+    else openLines.push('Schleim: kein Höhepunkt erkennbar (keine Tage mit f, S oder S+).');
+    const pruefenLines = pruefen ? [`Die Regeln wären am ZT ${infRaw + 1} erfüllt, aber:`].concat(concerns, ['Deshalb gilt der Zyklus bis zur Prüfung weiter als fruchtbar. Nach Prüfung im Zyklusblatt freigeben.']) : [];
+    let certainty;
+    if (infStart != null) certainty = concerns.length ? 'geprueft' : 'sicher';
+    else if (pruefen) certainty = 'pruefen';
+    else if (cyc.complete) certainty = 'unsicher';
+    else certainty = 'offen';
 
     // Beginn der fruchtbaren Zeit
     const evaluatedPrev = prevResults.filter(r => r.T);
@@ -212,17 +292,35 @@
     }
     lastRel = Math.max(0, lastRel);
     let relEnd = 0; // Anzahl relativ unfruchtbarer Tage (Index exklusiv)
-    let relBreak = null, relPendingIdx = null;
+    let relBreak = null, relBreakShort = null, relPendingIdx = null;
     for (let i = 0; i < Math.min(lastRel, n); i++) {
       const bleeding = (rows[i].day && rows[i].day.blutung >= 2);
-      if (q[i] != null && q[i] >= 2) { relBreak = `Schleim/Feuchtigkeit (${Q_LABEL[q[i]]}) am ZT ${i + 1}: fruchtbare Zeit beginnt.`; break; }
+      if (q[i] != null && q[i] >= 2) { relBreakShort = `ab ZT ${i + 1} Schleim`; relBreak = `Schleim/Feuchtigkeit (${Q_LABEL[q[i]]}) am ZT ${i + 1}: fruchtbare Zeit beginnt.`; break; }
       if (q[i] == null && !bleeding) {
         if (rows[i].date === today) { relPendingIdx = i; relEnd = i; break; }
-        relBreak = `App-Vorsichtsregel: Am ZT ${i + 1} wurde kein Schleim eingetragen – ab diesem Tag fruchtbar.`; break;
+        relBreakShort = `ab ZT ${i + 1} kein Schleimeintrag`; relBreak = `App-Vorsichtsregel: Am ZT ${i + 1} wurde kein Schleim eingetragen – ab diesem Tag fruchtbar.`; break;
       }
       relEnd = i + 1;
     }
 
+    const RS = { standard: 'Standardregel', ausnahme1: '1. Ausnahmeregel', ausnahme2: '2. Ausnahmeregel' };
+    const facts = [];
+    let rs = { '5tage': '5-Tage-Regel', minus8: `Minus-8-Regel (bis ZT ${lastRel})`, vorsicht: 'keine – Vorsichtsregel (Vorzyklus ohne bestätigten Anstieg)', streng: 'keine – strenger Modus' }[relRule];
+    if (relRule === 'vorsicht' && !prevResults.length) rs = 'keine – erster Zyklus (Vorsichtsregel)';
+    if (relEnd) rs += ` · ZT 1–${relEnd}`;
+    if (relBreakShort) rs += ` · ${relBreakShort}`;
+    facts.push(['Beginn', rs]);
+    if (T) {
+      let v = `${RS[T.rule]} · erfüllt ZT ${T.completeIdx + 1} · HL ${fmtT(T.line)} °C`;
+      if (T.missHigh) v += ` · +1 Wert wegen Lücke ZT ${T.missHigh.map(x => x + 1).join(', ')}`;
+      if (T.exclDays && T.exclDays.length) v += ` · ZT ${T.exclDays.map(x => x + 1).join(', ')} ausgeklammert`;
+      facts.push(['Temperatur', v]);
+    } else if (temp.pending) facts.push(['Temperatur', `1. höhere Messung ZT ${temp.pending.ehmIdx + 1} · HL ${fmtT(temp.pending.line)} °C · läuft`]);
+    else if (lastFail) facts.push(['Temperatur', 'nicht auswertbar – ' + (lastFail.ortMismatch ? 'Messort gewechselt' : lastFail.missHigh ? 'Lücke im Anstieg' : 'Werte fielen zurück')]);
+    else facts.push(['Temperatur', cyc.complete ? 'kein Anstieg' : 'noch Tieflage']);
+    if (mucusDoneIdx != null) facts.push(['Schleim', `Höhepunkt ZT ${peak + 1} (${Q_LABEL[q[peak]]}) · +3 erfüllt ZT ${mucusDoneIdx + 1}` + (mucusGap.length ? ` · Lücke ZT ${mucusGap.map(x => x + 1).join(', ')}` : '')]);
+    else facts.push(['Schleim', peak != null ? `vorläufiger Höhepunkt ZT ${peak + 1} · +3 noch offen` : 'kein Höhepunkt']);
+    if (infRaw != null) facts.push(['Entscheidend', lastBy === 'beide' ? 'beide am selben Tag' : lastBy + ' (zuletzt erfüllt)']);
     const status = rows.map((r, i) => {
       if (i < relEnd) return 'rel';
       if (i === relPendingIdx) return 'relPending';
@@ -238,12 +336,11 @@
 
     if (T) {
       if (T.rule !== 'standard') hints.push({ level: 'info', text: RULE_TEXT[T.rule] + ' angewendet.' });
-      if (T.gapDays && T.gapDays.length) hints.push({ level: 'warn', text: `Im Auswertungsbereich fehlen Werte oder sind ausgeklammert (ZT ${T.gapDays.map(x => x + 1).join(', ')}). Auswertung besonders kritisch prüfen.` });
-      if (peak != null) {
-        const dist = T.ehmIdx - peak;
-        if (dist < -3 || dist > 4) hints.push({ level: 'warn', text: `Temperaturanstieg (ZT ${T.ehmCd}) und Schleimhöhepunkt (ZT ${peak + 1}) liegen ungewöhnlich weit auseinander. Beobachtung und Eintragungen prüfen.` });
-      }
-      if (infStart == null) {
+      if (T.missHigh) hints.push({ level: 'warn', text: `Fehlende Messung im Temperaturanstieg (ZT ${T.missHigh.map(x => x + 1).join(', ')}): zur Sicherheit zusätzlicher höherer Wert abgewartet.` });
+      if (pruefen) hints.push({ level: 'danger', text: 'Nicht sicher – nicht freigegeben. ' + pruefenLines.join(' ') });
+      if (lastFail && lastFail.ehmIdx < T.ehmIdx) hints.push({ level: 'info', text: `Erster Anstieg ab ZT ${lastFail.ehmIdx + 1} verworfen: ${lastFail.failReason}` });
+      if (mucusGap.length && infStart != null) hints.push({ level: 'warn', text: `Schleim an ZT ${mucusGap.map(x => x + 1).join(', ')} nicht eingetragen – Freigabe dadurch später.` });
+      if (infStart == null && !pruefen) {
         if (M.maxQ < 2) hints.push({ level: 'warn', text: 'Temperatur ist ausgewertet, aber es wurde kein Schleim (f, S, S+) beobachtet. Ohne Schleimhöhepunkt keine doppelte Kontrolle – weiter als fruchtbar werten.' });
         else hints.push({ level: 'info', text: 'Temperatur ist ausgewertet. Es fehlt noch der Abschluss des Schleimsymptoms (Höhepunkt + 3 Tage mit schlechterer Qualität, lückenlos eingetragen).' });
       }
@@ -255,12 +352,13 @@
       let need;
       if (p.needFourth) need = 'Der 3. Wert liegt weniger als 0,2 °C über der Linie – 1. Ausnahmeregel: ein 4. Wert über der Hilfslinie ist nötig.';
       else if (p.dropIdx != null) need = 'Ein Wert lag auf/unter der Linie (2. Ausnahmeregel): weitere Werte nötig, der 3. gezählte mindestens 0,2 °C über der Linie.';
+      else if (p.waitExtra) need = `App-Vorsichtsregel: Wegen fehlender Messung (ZT ${p.missHigh.map(x => x + 1).join(', ')}) noch ${p.waitExtra} zusätzliche(r) höhere(r) Wert(e) nötig.`;
       else need = `Noch ${3 - p.highIdx.length} höhere(r) Wert(e) nötig, der 3. mindestens 0,2 °C über der Linie.`;
       hints.push({ level: 'info', text: `1. höhere Messung am ZT ${p.ehmIdx + 1}, Hilfslinie ${fmtT(p.line)} °C. ${need}` });
     } else if (cyc.complete) {
-      hints.push({ level: 'warn', text: 'Kein Temperaturanstieg auswertbar (möglicherweise Zyklus ohne Eisprung oder zu viele Lücken). Im Folgezyklus gelten deshalb keine relativ unfruchtbaren Tage.' });
+      hints.push({ level: 'danger', text: 'Nicht sicher: Kein Temperaturanstieg auswertbar (möglicherweise Zyklus ohne Eisprung, Messortwechsel oder zu viele Lücken). Der ganze Zyklus galt als fruchtbar. Im Folgezyklus gelten keine relativ unfruchtbaren Tage.' });
     }
-    temp.attempts.filter(a => a.failReason).slice(-1).forEach(a => {
+    (lastFail ? [lastFail] : []).forEach(a => {
       if (!T) hints.push({ level: 'info', text: `Anstieg ab ZT ${a.ehmIdx + 1} nicht auswertbar: ${a.failReason} Es wird ein neuer Anstieg abgewartet.` });
     });
 
@@ -285,12 +383,14 @@
       }
     });
 
+    if (cyc.complete && T && infStart == null && !pruefen) hints.push({ level: 'danger', text: 'Nicht sicher: Temperatur war erfüllt, das Schleimzeichen aber nicht abgeschlossen. Keine unfruchtbare Zeit in diesem Zyklus.' });
     if (cyc.complete && (n < 24 || n > 38)) hints.push({ level: 'info', text: `Zykluslänge ${n} Tage liegt außerhalb des üblichen Bereichs (24–38 Tage). Bei häufigem Auftreten ärztlich abklären lassen.` });
 
     return {
       index: cyc.index, start: cyc.start, end: cyc.end, complete: cyc.complete, length: n,
       rows, q, status, T, tempPending: temp.pending, mucus: M, peak, mucusDoneIdx, infStart,
-      lastRel, relRule, relReason, relEnd, relBreak, hints
+      lastRel, relRule, relReason, relEnd, relBreak, hints,
+      infRaw, concerns, reviewed, pruefen, certainty, facts, relBreakShort, infLines, openLines, pruefenLines, lastBy, mucusGap
     };
   }
 
@@ -300,6 +400,34 @@
     const results = [];
     cycles.forEach(c => results.push(evaluateCycle(c, data, results, settings || data.settings || {}, t)));
     return results;
+  }
+
+  const CERT_TEXT = {
+    sicher: 'Ausgewertet – doppelte Kontrolle erfüllt',
+    geprueft: 'Ausgewertet – nach Prüfung freigegeben',
+    pruefen: 'Nicht sicher – Prüfung nötig',
+    unsicher: 'Nicht sicher – keine unfruchtbare Zeit bestätigt',
+    offen: 'Läuft – Auswertung offen'
+  };
+  function dmy(d) { const [y, m, dd] = d.split('-'); return dd + '.' + m + '.'; }
+  /** Begründung für einen einzelnen Tag (rückwirkend) */
+  function explainDay(r, i) {
+    const st = r.status[i];
+    const at = k => `ZT ${k + 1} (${dmy(r.rows[k].date)})`;
+    if (st === 'rel') return { title: 'Relativ unfruchtbar', level: 'rel', sub: r.relRule === 'minus8' ? 'Minus-8-Regel, solange kein Schleim auftritt.' : '5-Tage-Regel, solange kein Schleim auftritt.', lines: [r.relReason, 'Kleines Restrisiko: Ein sehr früher Eisprung ist nie ganz auszuschließen.'] };
+    if (st === 'relPending') return { title: 'Relativ unfruchtbar – vorläufig', level: 'rel', sub: 'Nur wenn heute kein Schleim auftritt – abends prüfen und eintragen.', lines: [r.relReason] };
+    if (st === 'infEve') return { title: 'Ab dem Abend unfruchtbar', level: 'inf', sub: 'Doppelte Kontrolle heute erfüllt – tagsüber noch fruchtbar.', lines: r.infLines };
+    if (st === 'inf') return { title: 'Unfruchtbar', level: 'inf', sub: `Seit dem Abend von ${at(r.infStart)} – doppelte Kontrolle erfüllt.`, lines: r.infLines };
+    const lines = [];
+    let title = 'Fruchtbar', level = 'fert', sub;
+    if (i < r.lastRel && r.relBreak) { sub = r.relBreak; }
+    if (r.infStart != null) { sub = sub || `Unfruchtbar erst ab dem Abend von ${at(r.infStart)}.`; lines.push(...r.infLines); }
+    else if (r.pruefen && i < r.infRaw) { sub = sub || 'Fruchtbare Phase. Auswertung des Zyklus ist noch nicht freigegeben.'; lines.push(...r.pruefenLines); }
+    else if (r.pruefen) { title = 'Fruchtbar – nicht sicher'; level = 'unsure'; sub = 'Regeln erfüllt, aber nicht freigegeben – Prüfung nötig.'; lines.push(...r.pruefenLines); }
+    else if (r.complete) { title = 'Fruchtbar – nicht sicher'; level = 'unsure'; sub = 'In diesem Zyklus wurde keine unfruchtbare Zeit bestätigt.'; lines.push(...r.openLines); }
+    else { sub = sub || 'Doppelte Kontrolle noch nicht erfüllt.'; lines.push(...r.openLines); }
+    if (i < 5 && (r.relRule === 'vorsicht' || r.relRule === 'streng')) lines.unshift(r.relReason);
+    return { title, level, sub, lines };
   }
 
   /** Status eines beliebigen Datums inkl. Zyklusbezug */
@@ -325,7 +453,7 @@
   const API = {
     parseD, fmtD, addDays, diffDays, todayStr, mucusCat, tempH, isExcluded,
     evalTemperature, evalMucusProgressive, buildCycles, evaluateCycle, evaluateAll, statusForDate,
-    Q_LABEL, Q_TEXT, RULE_TEXT, STATUS_TEXT, fmtT
+    Q_LABEL, Q_TEXT, RULE_TEXT, STATUS_TEXT, CERT_TEXT, fmtT, explainDay, dmy
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.NFP = API;

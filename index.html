@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <title>Zyklus</title>
+<meta name="claude:search" content="Zyklus-App für die symptothermale Methode nach Sensiplan: Temperatur, Zervixschleim, Blutung und weitere Zeichen eintragen. Zeigt Zyklusblatt mit Temperaturkurve und Hilfslinie, Monatskalender mit Begründung pro Tag und eine 12-Monats-Übersicht. Enthält ein Beispieljahr als Demo.">
 <style>
 :root{
   --bg:#f6f4f0; --card:#ffffff; --card2:#f0ede7; --text:#1f1d1a; --muted:#6c675f; --faint:#a39d93; --line:#e3ded5; --grid:#ece8e1;
@@ -87,7 +88,7 @@ details summary::after{content:" ▸"} details[open] summary::after{content:" �
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal .h{font-size:12px;color:var(--muted);text-align:center;padding-bottom:2px}
-.cal .c{min-height:64px;border-radius:9px;padding:3px 4px;font-size:10.5px;line-height:1.25;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;border:1px solid var(--line);background:var(--card);overflow:hidden;position:relative}
+.cal .c{min-height:54px;border-radius:9px;padding:3px 4px;font-size:10.5px;line-height:1.25;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;border:1px solid var(--line);background:var(--card);overflow:hidden;position:relative}
 .cal .c .n{font-weight:650;font-size:13.5px}
 .cal .c.today{outline:2px solid var(--accent);outline-offset:1px}
 .cal .c.fert{background:var(--fert-bg);border-color:transparent}
@@ -118,6 +119,35 @@ nav.tabs button.on{color:var(--accent)}
 .prose p{margin:.5em 0} .prose ul{padding-left:1.2em;margin:.4em 0} .prose li{margin:.25em 0}
 .prose h3{font-size:15px;margin:1em 0 .3em}
 .sep{height:1px;background:var(--line);margin:12px 0}
+.pbar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:1px;margin:8px 0 10px}
+.pbar span{flex:1;background:var(--fert)} .pbar .rel,.pbar .relPending{background:var(--rel)} .pbar .inf,.pbar .infEve{background:var(--inf)} .pbar .unsure{background:repeating-linear-gradient(135deg,var(--fert) 0 3px,var(--card) 3px 6px)}
+.verdict{font-weight:650;font-size:15.5px;margin:2px 0}
+details.more{margin-top:8px;font-size:13.5px} details.more summary{font-size:12px} details.more ul{padding-left:1.1em;margin:6px 0;color:var(--muted)} details.more li{margin:4px 0}
+.status .sub{font-size:14.5px;margin-top:3px;color:var(--text);opacity:.85}
+.s-unsure{background:var(--warn-bg);color:var(--warn);border:1.5px dashed var(--rel)}
+.status ul.why{margin:6px 0 0;padding-left:1.1em} .status ul.why li{margin:3px 0}
+.cert{display:inline-block;font-size:12.5px;font-weight:650;border-radius:999px;padding:3px 10px;margin:6px 0 4px}
+.cert-inf{background:var(--inf-bg);color:var(--inf)} .cert-unsure{background:var(--danger-bg);color:var(--danger)} .cert-none{background:var(--none-bg);color:var(--muted)}
+.cyc{border-top:1px solid var(--line);padding-top:12px;margin-top:12px} .cyc:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.cyc-h{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:baseline}
+ul.phases{list-style:none;padding:0;margin:8px 0;font-size:14px} ul.phases > li{margin:7px 0;padding-left:20px;position:relative}
+ul.phases ul{margin:4px 0 0;padding-left:1.1em;font-size:13.5px;color:var(--muted)} ul.phases ul li{margin:3px 0}
+.dot{position:absolute;left:0;top:4px;width:12px;height:12px;border-radius:3px}
+.dot.rel{background:var(--rel)} .dot.fert{background:var(--fert)} .dot.inf{background:var(--inf)} .dot.unsure{background:var(--card);border:2px dashed var(--danger)}
+.demo-note{font-size:13px;background:var(--accent-bg);color:var(--accent);border-radius:8px;padding:6px 10px;margin:6px 0}
+.cal .c.sel{box-shadow:0 0 0 2px var(--text)}
+.cal .c.unsure{border:1.5px dashed var(--danger)}
+.cal .c.blocked{border:1.5px dashed var(--danger)}
+.cal .mk{font-size:9.5px;font-weight:700;color:var(--inf);white-space:nowrap;overflow:hidden}
+.cal .mk.u{color:var(--danger)}
+dl.entries{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:10px 0}
+dl.entries dt{color:var(--muted)} dl.entries dd{margin:0}
+main.wide{max-width:1180px}
+.split{display:block}
+@media (min-width:900px){
+  .split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+  .cal .c{min-height:68px;font-size:12px} .cal .c .n{font-size:15px} .cal .mk{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -132,6 +162,7 @@ nav.tabs button.on{color:var(--accent)}
 </nav>
 <input type="file" id="importfile" accept="application/json,.json" style="display:none">
 <script src="nfp.js"></script>
+<script src="demo.js"></script>
 <script>
 (function(){
 'use strict';
@@ -190,6 +221,10 @@ function toast(msg, ms) {
 function seg(field, opts, val) {
   return '<div class="seg">' + opts.map(o => `<button type="button" data-act="seg" data-field="${field}" data-val="${esc(o[0])}" class="${String(val) === String(o[0]) ? 'on' : ''}">${o[1]}${o[2] ? '<small>' + o[2] + '</small>' : ''}</button>`).join('') + '</div>';
 }
+function statusBox(ex, st, todayEve, big) {
+  const cls = ex.level === 'unsure' ? 'unsure' : st;
+  return `<div class="status s-${cls}"><div class="big"${big ? '' : ' style="font-size:18px"'}>${esc(todayEve ? 'Unfruchtbar ab heute Abend' : ex.title)}</div><div class="sub">${esc(ex.sub || '')}</div>${ex.lines.length ? `<details class="more"><summary>Begründung</summary><ul>${ex.lines.map(l => '<li>' + esc(l) + '</li>').join('')}</ul></details>` : ''}</div>`;
+}
 function hintsHtml(hs) { return hs.map(h => `<div class="hint ${h.level}">${esc(h.text)}</div>`).join(''); }
 function statusText(st, isToday) {
   if (st === 'infEve' && isToday) return 'Unfruchtbar ab heute Abend';
@@ -208,18 +243,9 @@ function renderToday() {
 
   // Status
   if (s) {
-    const st = s.status, r = s.cycle;
-    let why = '';
-    if (st === 'rel' || st === 'relPending') why = r.relReason;
-    else if (st === 'inf' || st === 'infEve') why = `Doppelte Kontrolle erfüllt: Temperatur (${N.RULE_TEXT[r.T.rule].split(':')[0]}, 3. höherer Wert ZT ${r.T.completeIdx + 1}) und Schleimhöhepunkt ZT ${r.peak + 1} + 3 Tage. Gilt bis zur nächsten Blutung.`;
-    else {
-      why = 'Fruchtbar, bis Temperaturanstieg und Schleimhöhepunkt die unfruchtbare Zeit bestätigen.';
-      if (s.i < r.lastRel && r.relBreak) why = r.relBreak;
-      if (r.relRule === 'vorsicht' || r.relRule === 'streng') { if (s.i < 5) why = r.relReason; }
-    }
-    html += `<div class="status s-${st}"><div class="big">${esc(statusText(st, isToday))}</div><div class="why">${esc(why)}</div></div>`;
+    html += statusBox(N.explainDay(s.cycle, s.i), s.status, isToday && s.status === 'infEve', true);
   } else {
-    html += `<div class="status s-none"><div class="big">Noch keine Auswertung</div><div class="why">${results.length ? 'Dieser Tag liegt vor dem ersten aufgezeichneten Zyklus.' : 'Trage am 1. Tag der nächsten Regelblutung die Blutung ein – dann beginnt der erste Zyklus. Bis dahin alle Tage als fruchtbar werten.'}</div></div>`;
+    html += `<div class="status s-none"><div class="big">Noch keine Auswertung</div><div class="why">${results.length ? 'Dieser Tag liegt vor dem ersten aufgezeichneten Zyklus.' : 'Trage am 1. Tag der nächsten Regelblutung die Blutung ein – dann beginnt der erste Zyklus. Bis dahin alle Tage als fruchtbar werten.'}</div>${results.length ? '' : '<div style="margin-top:10px"><button class="btn" data-act="startdemo">Demo mit einem Beispieljahr ansehen</button></div>'}</div>`;
   }
   // Wichtige Hinweise des Zyklus nur für den aktuellen Tag
   if (s && isToday) html += hintsHtml(s.cycle.hints.filter(h => h.level !== 'info' || /höhere Messung am ZT/.test(h.text)));
@@ -290,7 +316,9 @@ function renderToday() {
 // ---------- Ansicht: Zyklusblatt ----------
 function buildChart(r) {
   const n = r.length, colW = 26, padL = 0, LW = 62, top = 22, chartH = 210;
-  const rowsLbl = ['ZT', 'Datum', 'Schleim', 'Höhepunkt', 'Blutung', 'Verkehr', 'Mittelschm.', 'Brust', 'Phase'];
+  const has = f => r.rows.some(x => x.day && x.day[f]);
+  const rowsLbl = ['ZT', 'Datum', 'Schleim', 'Höhepunkt', 'Blutung'].concat(has('verkehr') ? ['Verkehr'] : [], has('mittelschmerz') ? ['Mittelschm.'] : [], has('brust') ? ['Brust'] : [], ['Phase']);
+  const RI = l => rowsLbl.indexOf(l);
   const rowH = 19, tableTop = top + chartH + 14;
   const W = padL + n * colW + 40, H = tableTop + rowsLbl.length * rowH + 8;
   const temps = r.rows.map(x => N.tempH(x.day)).filter(v => v != null);
@@ -372,10 +400,10 @@ function buildChart(r) {
     } else if (peak != null && i === peak) s += `<text x="${cx}" y="${yy(3)}" font-size="11" text-anchor="middle" fill="${C('--faint')}">H?</text>`;
     if (d.blutung) { const rad = [0, 2, 3.5, 5, 6.5][d.blutung]; s += `<circle cx="${cx}" cy="${yy(4) - 4}" r="${rad}" fill="${C('--fert')}"/>`; }
     if (d.zwischenblutung) s += `<text x="${cx}" y="${yy(4)}" font-size="10" text-anchor="middle" fill="${C('--fert')}">z</text>`;
-    if (d.verkehr) s += `<text x="${cx}" y="${yy(5)}" font-size="11" font-weight="700" text-anchor="middle" fill="${d.verkehr === 'u' ? C('--danger') : C('--inf')}">${d.verkehr === 'u' ? 'U' : 'G'}</text>`;
-    if (d.mittelschmerz) s += `<text x="${cx}" y="${yy(6)}" font-size="11" text-anchor="middle" fill="${C('--text')}">${d.mittelschmerz.toUpperCase()}</text>`;
-    if (d.brust) s += `<text x="${cx}" y="${yy(7)}" font-size="11" text-anchor="middle" fill="${C('--text')}">•</text>`;
-    const st = r.status[i], py = tableTop + 8 * rowH + 3;
+    if (d.verkehr) s += `<text x="${cx}" y="${yy(RI('Verkehr'))}" font-size="11" font-weight="700" text-anchor="middle" fill="${d.verkehr === 'u' ? C('--danger') : C('--inf')}">${d.verkehr === 'u' ? 'U' : 'G'}</text>`;
+    if (d.mittelschmerz) s += `<text x="${cx}" y="${yy(RI('Mittelschm.'))}" font-size="11" text-anchor="middle" fill="${C('--text')}">${d.mittelschmerz.toUpperCase()}</text>`;
+    if (d.brust) s += `<text x="${cx}" y="${yy(RI('Brust'))}" font-size="11" text-anchor="middle" fill="${C('--text')}">•</text>`;
+    const st = r.status[i], py = tableTop + RI('Phase') * rowH + 3;
     const col = st === 'fert' ? C('--fert') : (st === 'rel' || st === 'relPending') ? C('--rel') : C('--inf');
     if (st === 'infEve') s += `<rect x="${padL + i * colW + 1}" y="${py}" width="${colW / 2 - 1}" height="12" fill="${C('--fert')}" rx="2"/><rect x="${padL + i * colW + colW / 2}" y="${py}" width="${colW / 2 - 1}" height="12" fill="${C('--inf')}" rx="2"/>`;
     else s += `<rect x="${padL + i * colW + 1}" y="${py}" width="${colW - 2}" height="12" fill="${col}" rx="2" opacity="${st === 'relPending' ? .5 : 1}"/>`;
@@ -392,50 +420,100 @@ function renderCycle() {
   let h = `<div class="datebar"><button class="iconbtn" data-act="cyc" data-d="-1" ${state.cycleIdx === 0 ? 'disabled style="opacity:.3"' : ''}>‹</button>
     <div class="d">Zyklus ${r.index + 1}<small>${fmtFull(r.start)} – ${r.complete ? fmtFull(r.end) : 'läuft'} · ${r.length} Tage</small></div>
     <button class="iconbtn" data-act="cyc" data-d="1" ${state.cycleIdx === results.length - 1 ? 'disabled style="opacity:.3"' : ''}>›</button></div>`;
-  const T = r.T, P = r.tempPending;
-  h += '<div class="chips">';
-  h += `<span class="chip">1. höhere Messung <b>${T ? 'ZT ' + T.ehmCd : P ? 'ZT ' + (P.ehmIdx + 1) + '?' : '–'}</b></span>`;
-  h += `<span class="chip">Hilfslinie <b>${T ? N.fmtT(T.line) : P ? N.fmtT(P.line) + '?' : '–'}</b></span>`;
-  h += `<span class="chip">Höhepunkt <b>${r.peak != null && (r.mucusDoneIdx != null || r.infStart != null) ? 'ZT ' + (r.peak + 1) : '–'}</b></span>`;
-  h += `<span class="chip">unfruchtbar ab <b>${r.infStart != null ? 'ZT ' + (r.infStart + 1) + ' abends' : '–'}</b></span>`;
-  if (T && r.complete) h += `<span class="chip">Hochlage <b>${r.length - T.ehmIdx} T.</b></span>`;
-  h += '</div>';
   h += `<div class="card" style="padding-bottom:8px">${buildChart(r)}
-    <div class="legend"><span><i style="background:var(--rel)"></i>relativ unfruchtbar</span><span><i style="background:var(--fert)"></i>fruchtbar</span><span><i style="background:var(--inf)"></i>unfruchtbar</span><span>1 2 3 = höhere Werte, 6…1 = tiefe Werte, × = nicht gezählt, ( ) = ausgeklammert</span></div>
-    <div class="small muted" style="margin-top:6px">Tippe auf einen Tag, um ihn zu bearbeiten.</div></div>`;
-  h += `<div class="card"><h2>So wurde ausgewertet</h2><div class="prose small">
-    <p><b>Beginn der fruchtbaren Zeit:</b> ${esc(r.relReason)} ${r.relEnd ? 'Relativ unfruchtbar: ZT 1–' + r.relEnd + '.' : 'Keine relativ unfruchtbaren Tage.'}</p>
-    <p><b>Ende der fruchtbaren Zeit (doppelte Kontrolle, was zuletzt kommt):</b><br>
-    Temperatur: ${T ? esc(N.RULE_TEXT[T.rule]) + ` – erfüllt am ZT ${T.completeIdx + 1} (Hilfslinie ${N.fmtT(T.line)} °C über den 6 Werten von ZT ${T.lowIdx.map(i => i + 1).join(', ')}).` : 'noch nicht erfüllt.'}<br>
-    Schleim: ${r.mucusDoneIdx != null ? `Höhepunkt ZT ${r.peak + 1} (${N.Q_LABEL[r.q[r.peak]]}), danach 3 Tage schlechtere Qualität – erfüllt am ZT ${r.mucusDoneIdx + 1}.` : 'noch nicht erfüllt.'}<br>
-    ${r.infStart != null ? `<b>Unfruchtbar ab dem Abend von ZT ${r.infStart + 1}</b> bis zur nächsten Blutung.` : 'Bis beide Bedingungen erfüllt sind, gilt jeder Tag als fruchtbar.'}</p>
-    </div>${hintsHtml(r.hints)}</div>`;
+    <div class="legend"><span>HL = Hilfslinie</span><span>1 2 3 = höhere Werte</span><span>6…1 = tiefe Werte</span><span>× nicht gezählt</span><span>( ) ausgeklammert</span></div></div>`;
+  h += `<div class="card">${cycleSummaryHtml(r, false)}</div>`;
   return h;
 }
 
 // ---------- Ansicht: Kalender ----------
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+function fmtW(ds) { const d = dObj(ds); return WD[d.getDay()] + ' ' + fmtShort(ds); }
+function certBadge(r) {
+  const c = { sicher: 'inf', geprueft: 'inf', pruefen: 'unsure', unsicher: 'unsure', offen: 'none' }[r.certainty];
+  const ic = { inf: '✓', unsure: '!', none: '…' }[c];
+  return `<span class="cert cert-${c}">${ic} ${esc(N.CERT_TEXT[r.certainty])}</span>`;
+}
+function li(l) { return '<li>' + esc(l) + '</li>'; }
+function reviewHtml(r) {
+  if (r.pruefen) {
+    if (state.confirmReview === r.start) return `<div class="hint warn" style="margin-top:8px">Nur freigeben, wenn du die Auffälligkeiten geprüft hast und die Werte trotzdem für zuverlässig hältst (oder: Wert stattdessen ausklammern).<div class="row" style="margin-top:8px"><button class="btn small primary" data-act="review" data-start="${r.start}">Ja, geprüft – freigeben</button><button class="btn small" data-act="reviewcancel">Abbrechen</button></div></div>`;
+    return `<button class="btn small" style="margin-top:6px" data-act="reviewask" data-start="${r.start}">Geprüft – Freigabe erteilen …</button>`;
+  }
+  if (r.reviewed && r.concerns.length) return `<button class="btn small" style="margin-top:6px" data-act="unreview" data-start="${r.start}">Freigabe zurücknehmen</button>`;
+  return '';
+}
+function cycleSummaryHtml(r, withLink) {
+  let h = `<div class="cyc"><div class="cyc-h"><b>Zyklus ${r.index + 1}</b><span class="muted small">${fmtShort(r.start)} – ${r.complete ? fmtShort(r.end) : 'läuft'} · ${r.length} Tage</span></div>`;
+  const unsureFrom = r.pruefen ? r.infRaw : (r.certainty === 'unsicher' ? r.relEnd : 1e9);
+  h += '<div class="pbar">' + r.status.map((st, i) => `<span class="${st === 'fert' && i >= unsureFrom ? 'unsure' : st}"></span>`).join('') + '</div>';
+  let verdict;
+  if (r.infStart != null) verdict = `Unfruchtbar ab ${fmtW(r.rows[r.infStart].date)} abends (ZT ${r.infStart + 1})`;
+  else if (r.pruefen) verdict = 'Nicht sicher – Regeln erfüllt, aber nicht freigegeben';
+  else if (r.complete) verdict = 'Nicht sicher – keine unfruchtbare Zeit bestätigt';
+  else verdict = 'Unfruchtbare Zeit noch nicht bestätigt';
+  const vc = { sicher: 'var(--inf)', geprueft: 'var(--inf)', pruefen: 'var(--danger)', unsicher: 'var(--danger)', offen: 'var(--muted)' }[r.certainty];
+  h += `<div class="verdict" style="color:${vc}">${r.certainty === 'sicher' || r.certainty === 'geprueft' ? '✓ ' : r.certainty === 'offen' ? '' : '! '}${esc(verdict)}${r.certainty === 'geprueft' ? ' – nach Prüfung' : ''}</div>`;
+  h += '<dl class="entries">' + r.facts.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('') + '</dl>';
+  h += reviewHtml(r);
+  const top = x => x.level === 'danger' && !/^Nicht sicher/.test(x.text);
+  h += hintsHtml(r.hints.filter(top));
+  const rest = r.hints.filter(x => !top(x) && !/^Nicht sicher – nicht freigegeben/.test(x.text));
+  const full = (r.infStart != null ? r.infLines : r.pruefen ? r.pruefenLines : r.openLines);
+  h += `<details class="more"><summary>Begründung${rest.length ? ' und ' + rest.length + ' Hinweis' + (rest.length > 1 ? 'e' : '') : ''}</summary><ul>${[r.relReason].concat(full).map(li).join('')}</ul>${hintsHtml(rest)}</details>`;
+  if (demo && demo.notes && demo.notes[r.start]) h += `<div class="small muted" style="margin-top:6px">Demo: ${esc(demo.notes[r.start])}</div>`;
+  if (withLink) h += `<div style="margin-top:8px"><button class="btn small" data-act="opencycle" data-i="${r.index}">Zyklusblatt öffnen</button></div>`;
+  return h + '</div>';
+}
+function dayDetailHtml(ds) {
+  const s = N.statusForDate(results, ds), day = getDay(ds);
+  let h = `<div class="card"><h2>${esc(fmtLong(ds))}${s ? ' · ZT ' + s.cd + ' · Zyklus ' + (s.cycle.index + 1) : ''}</h2>`;
+  if (!s) h += '<p class="muted">Kein Zyklus zugeordnet.</p>';
+  else {
+    h += statusBox(N.explainDay(s.cycle, s.i), s.status, false, false);
+  }
+  const q = N.mucusCat(day);
+  const ent = [];
+  ent.push(['Temperatur', day.temp != null ? fmtTemp(day.temp) + ' °C' + (day.zeit ? ' · ' + day.zeit : '') + (day.ort && day.ort !== D().settings.ort ? ' · ' + ORTE[day.ort] : '') + (day.stoerung ? ' · ausgeklammert' + (day.stoergrund ? ' (' + day.stoergrund + ')' : '') : '') : '–']);
+  ent.push(['Schleim', q != null ? N.Q_TEXT[q] : '–']);
+  if (day.blutung) ent.push(['Blutung', BLUT[day.blutung]]);
+  if (day.verkehr) ent.push(['Verkehr', day.verkehr === 'u' ? 'ungeschützt' : 'geschützt']);
+  if (day.mittelschmerz) ent.push(['Mittelschmerz', { l: 'links', r: 'rechts', b: 'beidseits' }[day.mittelschmerz]]);
+  if (day.brust) ent.push(['Brust', 'Brustspannen']);
+  if (day.notiz) ent.push(['Notiz', day.notiz]);
+  h += '<dl class="entries">' + ent.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('') + '</dl>';
+  if (ds <= today()) h += `<button class="btn small" data-act="goto" data-date="${ds}">${Object.keys(day).length ? 'Eintrag bearbeiten' : 'Nachtragen'}</button>`;
+  return h + '</div>';
+}
 function renderCalendar() {
   const [Y, M] = state.month.split('-').map(Number);
   const first = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate();
   const offset = (first.getDay() + 6) % 7;
   const title = first.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-  let h = `<div class="datebar"><button class="iconbtn" data-act="mon" data-d="-1">‹</button><div class="d">${title}</div><button class="iconbtn" data-act="mon" data-d="1">›</button></div>`;
-  h += '<div class="card"><div class="cal">' + ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => `<div class="h">${d}</div>`).join('');
-  for (let i = 0; i < offset; i++) h += '<div></div>';
+  const mStart = `${state.month}-01`, mEnd = `${state.month}-${String(days).padStart(2, '0')}`;
   const td = today();
+  if (!state.calSel || state.calSel.slice(0, 7) !== state.month) state.calSel = (td.slice(0, 7) === state.month) ? td : null;
+  let h = `<div class="datebar"><button class="iconbtn" data-act="mon" data-d="-1">‹</button><div class="d">${title}</div><button class="iconbtn" data-act="mon" data-d="1">›</button></div>`;
+  h += '<div class="split"><div><div class="card"><div class="cal">' + ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => `<div class="h">${d}</div>`).join('');
+  for (let i = 0; i < offset; i++) h += '<div></div>';
   for (let d = 1; d <= days; d++) {
     const ds = `${Y}-${String(M).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const day = getDay(ds);
     const s = ds <= td ? N.statusForDate(results, ds) : null;
-    const cls = ['c', s ? s.status : '', ds === td ? 'today' : '', ds > td ? 'out' : ''].join(' ');
+    let st = s ? s.status : '', extra = '', mk = '';
+    if (s) {
+      const r = s.cycle;
+      if (st === 'fert' && ((r.pruefen && s.i >= r.infRaw) || (r.certainty === 'unsicher' && s.i >= r.relEnd))) extra = 'blocked';
+      if (st === 'infEve') mk = '<span class="mk">ab abends</span>';
+    }
+    const cls = ['c', st, extra, ds === td ? 'today' : '', ds > td ? 'out' : '', ds === state.calSel ? 'sel' : ''].join(' ');
     const q = N.mucusCat(day);
-    h += `<div class="${cls}" data-act="goto" data-date="${ds}">
-      <span class="n">${d}</span>${day.blutung >= 2 ? '<span class="bl"></span>' : ''}
-      <span class="t">${day.temp != null ? (N.isExcluded(day) ? '(' + fmtTemp(day.temp) + ')' : fmtTemp(day.temp)) : ''}</span>
-      <span style="display:flex;justify-content:space-between"><b>${q != null ? N.Q_LABEL[q] : ''}</b><span style="color:${day.verkehr === 'u' ? 'var(--danger)' : 'var(--inf)'};font-weight:700">${day.verkehr === 'u' ? 'U' : day.verkehr === 'g' ? 'G' : ''}</span></span></div>`;
+    h += `<div class="${cls}" data-act="calsel" data-date="${ds}"><span class="n">${d}</span>${day.blutung >= 2 ? '<span class="bl"></span>' : ''}${mk}<span style="display:flex;justify-content:space-between"><span>${q != null ? N.Q_LABEL[q] : ''}</span><b style="color:var(--danger)">${day.verkehr === 'u' ? 'U' : ''}</b></span></div>`;
   }
-  h += '</div><div class="legend"><span><i style="background:var(--rel-bg);border:1px solid var(--rel)"></i>relativ unfruchtbar</span><span><i style="background:var(--fert-bg);border:1px solid var(--fert)"></i>fruchtbar</span><span><i style="background:var(--inf-bg);border:1px solid var(--inf)"></i>unfruchtbar</span><span><i style="background:var(--fert);border-radius:50%"></i>Blutung</span><span>U/G = Verkehr ungeschützt/geschützt</span></div>';
-  h += '<div class="small muted" style="margin-top:6px">Zukünftige Tage werden nicht vorhergesagt – die Auswertung erfolgt immer erst anhand der Körperzeichen.</div></div>';
+  h += `</div><div class="legend"><span><i style="background:var(--rel-bg);border:1px solid var(--rel)"></i>relativ unfruchtbar</span><span><i style="background:var(--fert-bg);border:1px solid var(--fert)"></i>fruchtbar</span><span><i style="background:var(--inf-bg);border:1px solid var(--inf)"></i>unfruchtbar</span><span><i style="border:1.5px dashed var(--danger)"></i>nicht sicher</span><span><i style="background:var(--fert);border-radius:50%"></i>Blutung</span><span>U = ungeschützt</span></div></div></div>`;
+  h += '<div class="side">' + (state.calSel ? dayDetailHtml(state.calSel) : '');
+  const rs = results.filter(r => r.start <= mEnd && r.end >= mStart);
+  h += `<div class="card"><h2>Zyklen in diesem Monat</h2>${rs.length ? rs.map(r => cycleSummaryHtml(r, true)).join('') : '<p class="muted">Keine Zyklen in diesem Monat.</p>'}</div></div></div>`;
   return h;
 }
 
@@ -517,7 +595,7 @@ function renderMore() {
     <div class="row"><button class="btn primary" data-act="export">Daten sichern (Export)</button><button class="btn" data-act="import">Sicherung laden (Import)</button></div></div>
 
   <div class="card"><h2>Ausprobieren</h2>
-    <p class="small">Lädt Beispielzyklen nur zum Anschauen. Deine Daten bleiben unverändert, im Demo-Modus wird nichts gespeichert.</p>
+    <p class="small">Lädt ein Beispieljahr (13 Zyklen mit Sonderfällen und unsicheren Zyklen) nur zum Anschauen. Deine Daten bleiben unverändert, im Demo-Modus wird nichts gespeichert.</p>
     <button class="btn" data-act="${demo ? 'stopdemo' : 'startdemo'}">${demo ? 'Demo beenden' : 'Demo mit Beispieldaten starten'}</button></div>
 
   <div class="card prose"><h2>Regeln in dieser App</h2>
@@ -543,39 +621,7 @@ function renderMore() {
 }
 
 // ---------- Demo ----------
-function makeDemo() {
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const d = emptyData(); d.settings.messzeit = '06:30';
-  const lens = [29, 27, 31, 28, 30, 26, 29, 32, 28, 29, 27, 30, 28];
-  const totalLen = lens.reduce((a, b) => a + b, 0);
-  let start = N.addDays(today(), -(totalLen + 9));
-  lens.concat([40]).forEach((L, k) => {
-    const ehm = L - 13 + Math.round(rnd() * 2 - 1), peak = ehm - 1 + Math.round(rnd() * 2 - 1);
-    for (let i = 0; i < L; i++) {
-      const date = N.addDays(start, i); if (date > today()) break;
-      const cd = i + 1, day = {};
-      if (cd === 1) day.zyklusstart = true;
-      if (cd <= 5) day.blutung = [4, 3, 3, 2, 1][cd - 1];
-      const base = cd < ehm ? 36.42 : 36.78;
-      day.temp = Math.round((base + (rnd() - .5) * .16) * 100) / 100;
-      day.zeit = rnd() > .93 ? '08:15' : '06:' + String(20 + Math.round(rnd() * 20));
-      if (rnd() > .96) { day.temp = Math.round((day.temp + .3) * 100) / 100; day.stoerung = true; day.stoergrund = 'Alkohol am Vorabend'; }
-      if (cd > 4) {
-        if (cd < peak - 5) { day.gefuehl = 't'; day.aussehen = 'none'; }
-        else if (cd < peak - 2) { day.gefuehl = 'f'; day.aussehen = rnd() > .4 ? 'S' : 'none'; }
-        else if (cd <= peak) { day.gefuehl = 'n'; day.aussehen = 'S+'; }
-        else if (cd <= peak + 4) { day.gefuehl = 'f'; day.aussehen = 'S'; }
-        else { day.gefuehl = 't'; day.aussehen = 'none'; }
-      }
-      if (cd === peak || cd === peak + 1) if (rnd() > .5) day.mittelschmerz = rnd() > .5 ? 'l' : 'r';
-      if (cd > ehm + 7 && rnd() > .6) day.brust = true;
-      if (rnd() > .82) day.verkehr = cd > ehm + 6 ? 'u' : 'g';
-      d.days[date] = day;
-    }
-    start = N.addDays(start, L);
-  });
-  return d;
-}
+function makeDemo() { return window.NFPDemo.make(today(), N); }
 
 // ---------- Rendering ----------
 function render() {
@@ -588,6 +634,7 @@ function render() {
   else if (state.tab === 'jahr') html += renderYear();
   else html += renderMore();
   app.innerHTML = html;
+  app.classList.toggle('wide', state.tab === 'kalender' || state.tab === 'zyklus' || state.tab === 'jahr');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
   const s = N.statusForDate(results, today());
   document.getElementById('hdrsub').textContent = s ? `ZT ${s.cd} · ${statusText(s.status, true)}` : '';
@@ -636,16 +683,22 @@ document.addEventListener('click', e => {
     else { if (String(cur == null ? '' : cur) === v) v = null; setDay(state.date, { [f]: v === '' ? null : v }); }
     render();
   }
+  else if (a === 'calsel') { state.calSel = el.dataset.date; render(); if (window.innerWidth < 900) { const sd = document.querySelector('.side'); if (sd) sd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+  else if (a === 'reviewask') { state.confirmReview = el.dataset.start; render(); }
+  else if (a === 'reviewcancel') { state.confirmReview = null; render(); }
+  else if (a === 'review') { state.confirmReview = null; setDay(el.dataset.start, { geprueft: true }); render(); toast('Freigegeben. Die Bestätigung ist am 1. Zyklustag vermerkt.'); }
+  else if (a === 'unreview') { setDay(el.dataset.start, { geprueft: null }); render(); toast('Freigabe zurückgenommen.'); }
   else if (a === 'day') { const nd = N.addDays(state.date, Number(el.dataset.d)); if (nd <= today()) { state.date = nd; render(); } }
   else if (a === 'gotoday') { state.date = today(); render(); }
   else if (a === 'goto') { const ds = el.dataset.date; if (ds > today()) { toast('Zukünftige Tage können noch nicht eingetragen werden.'); return; } state.date = ds; state.tab = 'heute'; render(); window.scrollTo(0, 0); }
   else if (a === 'cyc') { state.cycleIdx = Math.max(0, Math.min(results.length - 1, state.cycleIdx + Number(el.dataset.d))); render(); }
   else if (a === 'opencycle') { state.cycleIdx = Number(el.dataset.i); state.tab = 'zyklus'; render(); window.scrollTo(0, 0); }
-  else if (a === 'mon') { const [y, m] = state.month.split('-').map(Number); const d = new Date(y, m - 1 + Number(el.dataset.d), 1); state.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); render(); }
+  else if (a === 'mon') { state.calSel = null; }
+  if (a === 'mon') { const [y, m] = state.month.split('-').map(Number); const d = new Date(y, m - 1 + Number(el.dataset.d), 1); state.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); render(); }
   else if (a === 'clearday') { if (confirm('Alle Eintragungen dieses Tages löschen?')) { delete D().days[state.date]; save(); render(); } }
   else if (a === 'export') doExport();
   else if (a === 'import') document.getElementById('importfile').click();
-  else if (a === 'startdemo') { demo = makeDemo(); state.tab = 'zyklus'; state.cycleIdx = null; state.date = today(); render(); }
+  else if (a === 'startdemo') { demo = makeDemo(); state.tab = 'kalender'; state.month = today().slice(0, 7); state.calSel = today(); state.cycleIdx = null; state.date = today(); render(); window.scrollTo(0, 0); }
   else if (a === 'stopdemo') { demo = null; state.cycleIdx = null; render(); }
   else if (a === 'wipe') {
     if (confirm('Wirklich ALLE Daten auf diesem Gerät löschen?') && confirm('Endgültig löschen? Das kann nicht rückgängig gemacht werden.')) { data = emptyData(); demo = null; save(); render(); toast('Alle Daten gelöscht.'); }
@@ -706,6 +759,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { co
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+try { if (/[?&]demo=1/.test(location.search) || location.hash === '#demo') { demo = makeDemo(); state.tab = 'kalender'; state.calSel = today(); } } catch (e) {}
 render();
 })();
 </script>
